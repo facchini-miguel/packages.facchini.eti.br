@@ -3,20 +3,23 @@
 # ready to serve, to the branch "publicado" (one commit, replaced each time). The VPS fetches that
 # branch every 2 minutes and serves it at https://packages.facchini.eti.br (deploy/), only when the
 # signing key signed all of it. The key never leaves GitHub: the VPS only receives files already
-# signed. Runs on every push, when a software says it has a new release (the event "release", sent by
-# Kaladrius's CI: online in minutes), on a schedule, for one that was not told (GitHub runs an hourly
-# schedule only a few times a day), and by hand. Nothing is published by the event or the schedule
-# when no package changed.
+# signed. Runs on every push; when a software has a new release (its CI starts this workflow, with
+# "only-new": online in minutes); on a schedule, for a release that did not (GitHub runs an hourly
+# schedule only a few times a day); and by hand. With "only-new" and on the schedule, nothing is
+# published when no package changed.
 name: Publish
 
 on:
   push:
     branches: [main]
-  repository_dispatch:
-    types: [release]
   schedule:
     - cron: "41 * * * *"
   workflow_dispatch:
+    inputs:
+      only-new:
+        description: "Publish only when there is a new package"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,6 +30,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'  # whoever may only start workflows cannot run another branch's
     runs-on: ubuntu-24.04
     permissions:
       contents: write  # only the last step uses it, to replace the branch "publicado"
@@ -40,11 +44,13 @@ jobs:
         run: ./baixar.sh
       - name: Anything changed?
         id: changed
+        env:
+          ONLY_NEW: ${{ github.event_name == 'schedule' || inputs.only-new }}
         run: |
           (cd pacotes && ls -- */*.deb */*.rpm) | sort >versoes.txt
           published=$(git fetch -q --depth 1 origin publicado 2>/dev/null \
             && git show FETCH_HEAD:versoes.txt || true)
-          if [[ "$GITHUB_EVENT_NAME" =~ ^(schedule|repository_dispatch)$ ]] && [ "$published" = "$(cat versoes.txt)" ]; then
+          if [ "$ONLY_NEW" = true ] && [ "$published" = "$(cat versoes.txt)" ]; then
             echo "No new package."
             echo "publish=" >>"$GITHUB_OUTPUT"
           else

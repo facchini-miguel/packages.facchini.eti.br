@@ -19,16 +19,19 @@ Every folder, the home page included, is a listing of its files, like packages.m
 
 ## How it is built
 
-`.github/workflows/publish.yml` runs when a software says it has a new release (the event `release`,
-sent by [Kaladrius's CI](https://github.com/facchini-miguel/kaladrius/blob/main/.github/workflows/packages.yml)),
-on every push, on a schedule and by hand. The schedule is only for a release that was not told: it
-asks for every hour, and GitHub runs it one to three times a day.
+`.github/workflows/publish.yml` runs when a software has a new release
+([Kaladrius's CI](https://github.com/facchini-miguel/kaladrius/blob/main/.github/workflows/packages.yml)
+starts it, with `only-new`), on every push, on a schedule and by hand. The schedule is only for a
+release that did not start it: it asks for every hour, and GitHub runs it one to three times a day.
+
+Kaladrius's CI starts it with a GitHub App that can only start workflows here (Actions: write, nothing
+else), so it cannot change a file, a branch or a package.
 
 1. `baixar.sh` downloads into `pacotes/<name>/` the `.deb` and `.rpm` attached to each GitHub
    release of the projects it lists, each checked against its release's `SHA256SUMS`. Every
    version stays, so an older one can still be installed (`apt install kaladrius=0.54.0-1`).
-2. By the event or the schedule, nothing is published when the list of packages is the one already
-   online.
+2. With `only-new` and on the schedule, nothing is published when the list of packages is the one
+   already online.
 3. `construir.sh` copies `site/` (the key) and, for each software, builds the apt metadata
    (`apt-ftparchive`; `InRelease` and `Release.gpg` signed) and its `.sources`, signs every
    `.rpm` (`rpmsign`), builds the rpm metadata (`createrepo_c`; `repomd.xml.asc` signed) and
@@ -55,8 +58,8 @@ release is online in about five minutes.
 `SHA256SUMS.asc` with the public key of `deploy/compose.yml`, and that the copy has every file of
 `SHA256SUMS`, unchanged, and nothing else. Anything else stays out and the current copy goes on being
 served. So writing to the branch `publicado` is not enough to change a page, the key or an
-installation file: whoever can write there (the owner's second account, the GitHub App of Kaladrius's
-CI) cannot. What it does not stop is putting back an older copy that the key did sign.
+installation file: they change only by a pull request into `main`. What it does not stop is putting
+back an older copy that the key did sign.
 `tests/fetch.sh` tries each of these on every pull request. A new signing key changes
 `site/facchini.asc` and `deploy/compose.yml` together.
 
