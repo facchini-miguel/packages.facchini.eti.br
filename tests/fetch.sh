@@ -89,7 +89,7 @@ refused() {  # refused <what>: the copy before it stays
 
 new one
 push
-docker run -d --name "$name" -e REPOSITORY=/repo.git -e BRANCH=publicado -e FETCH_EVERY=1 \
+docker run -d --name "$name" -e REPOSITORY=/repo.git -e BRANCH=publicado -e FETCH_EVERY=1 -e REFUSED_EVERY=10 \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e 'GIT_CONFIG_VALUE_0=*' \
   -v "$W/repo.git:/repo.git:ro" -v "$W/fetch.sh:/fetch.sh:ro" -v "$W/key.asc:/facchini.asc:ro" \
   "$image" sh /fetch.sh >/dev/null
@@ -115,6 +115,16 @@ new two; sign other
 refused "signed by another key"
 new two; cp "$W/site/SHA256SUMS.asc" "$W/old.asc"; echo three >"$W/site/index.html"; sign owner; cp "$W/old.asc" "$W/site/SHA256SUMS.asc"
 refused "the signature of another list"
+times() { docker logs "$name" 2>&1 | grep -c " REFUSED ${commit:0:7}"; }
+sleep 5
+[ "$(times)" = 1 ] || { echo "FAILED, checked again on every round: a refused copy" >&2; exit 1; }
+for _ in $(seq 1 60); do
+  [ "$(times)" = 1 ] || break
+  sleep 0.5
+done
+[ "$(times)" = 2 ] || { echo "FAILED, not checked again later: a refused copy" >&2; exit 1; }
+[ "$(served)" = "$good" ] || { echo "FAILED, served: a copy refused twice" >&2; exit 1; }
+echo "ok: a refused copy is checked again only after REFUSED_EVERY"
 new four
 accepted "signed by the key, after the refused ones"
 echo "All passed."

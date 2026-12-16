@@ -24,8 +24,9 @@ Every folder, the home page included, is a listing of its files, like packages.m
 starts it, with `only-new`), on every push, on a schedule and by hand. The schedule is only for a
 release that did not start it: it asks for every hour, and GitHub runs it one to three times a day.
 
-Kaladrius's CI starts it with a GitHub App that can only start workflows here (Actions: write, nothing
-else), so it cannot change a file, a branch or a package.
+Kaladrius's CI starts it with a GitHub App that has Actions (read and write) here and nothing else: it
+can run, cancel and disable workflows, but not write a file, a branch or a package, nor read the
+signing key.
 
 1. `baixar.sh` downloads into `pacotes/<name>/` the `.deb` and `.rpm` attached to each GitHub
    release of the projects it lists, each checked against its release's `SHA256SUMS`. Every
@@ -39,8 +40,10 @@ else), so it cannot change a file, a branch or a package.
    the one in `site/facchini.asc`. Last, `/SHA256SUMS` lists every file of the result, the pages
    included, and `/SHA256SUMS.asc` signs it.
 
-The signing key's private part exists only in the repository secret `GPG_CHAVE_PRIVADA` and in
-the owner's offline backup. It is imported into a temporary GPG home that is deleted at the end.
+The signing key's private part exists only in the secret `GPG_CHAVE_PRIVADA` of the environment
+`publish` and in the owner's offline backup. That environment accepts only the branch `main`, so a
+workflow pushed to another branch does not get the key. It must not exist as a repository secret too:
+every branch can read those. It is imported into a temporary GPG home that is deleted at the end.
 
 4. The result, already signed, replaces the branch `publicado` (a single commit without history,
    so the repository does not grow with every version).
@@ -57,9 +60,9 @@ release is online in about five minutes.
 **The VPS serves only what the key signed, whole.** Before it switches, the fetcher checks
 `SHA256SUMS.asc` with the public key of `deploy/compose.yml`, and that the copy has every file of
 `SHA256SUMS`, unchanged, and nothing else. Anything else stays out and the current copy goes on being
-served. So writing to the branch `publicado` is not enough to change a page, the key or an
-installation file: they change only by a pull request into `main`. What it does not stop is putting
-back an older copy that the key did sign.
+served; a refused copy is checked again only once an hour. So writing to the branch `publicado` is
+not enough to change a page, the key or an installation file: they change only by a pull request into
+`main`. What it does not stop is putting back an older copy that the key did sign.
 `tests/fetch.sh` tries each of these on every pull request. A new signing key changes
 `site/facchini.asc` and `deploy/compose.yml` together.
 

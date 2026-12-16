@@ -14,6 +14,7 @@ services:
       REPOSITORY: https://github.com/facchini-miguel/packages.facchini.eti.br.git
       BRANCH: publicado
       FETCH_EVERY: "120"
+      REFUSED_EVERY: "3600"
     configs:
       - source: fetch
         target: /fetch.sh
@@ -98,7 +99,7 @@ configs:
     content: |
       # Keeps /srv/packages/current pointing at a copy of the newest commit of the branch, when the
       # key signed it. A failed fetch, or a copy the key did not sign, is logged and the current copy
-      # stays; the next round tries again.
+      # stays. The next round fetches again.
       set -u
       log() { echo "$$(date -u '+%F %T') $$*"; }
       until apk add --no-cache -q git gpgv; do log "apk add failed, again in 30 s"; sleep 30; done
@@ -115,7 +116,8 @@ configs:
           cmp -s /tmp/listed /tmp/found && sha256sum -c -s SHA256SUMS
         )
       }
-      refused=""
+      refused=none
+      refused_at=0
       mkdir -p /srv/packages/copies
       while true; do
         if [ -d /work/repo/.git ]; then
@@ -127,13 +129,20 @@ configs:
         fi
         commit=$$(git -C /work/repo rev-parse --short HEAD 2>/dev/null || true)
         current=$$(readlink /srv/packages/current 2>/dev/null || true)
+        # A refused copy is checked again only once an hour, in case this server was at fault (a full
+        # disk). A new commit is checked at once.
+        if [ "$$commit" = "$$refused" ] && [ $$(($$(date +%s) - refused_at)) -lt "$$REFUSED_EVERY" ]; then
+          sleep "$$FETCH_EVERY"
+          continue
+        fi
         if [ -n "$$commit" ] && [ "$$current" != "copies/$$commit" ]; then
           rm -rf "/srv/packages/copies/$$commit"
           mkdir -p "/srv/packages/copies/$$commit"
           (cd /work/repo && git archive HEAD) | tar -x -C "/srv/packages/copies/$$commit"
           if ! signed "/srv/packages/copies/$$commit"; then
-            [ "$$refused" = "$$commit" ] || log "REFUSED $$commit: the key did not sign all of it, the current copy stays"
+            log "REFUSED $$commit: the key did not sign all of it, the current copy stays"
             refused=$$commit
+            refused_at=$$(date +%s)
             rm -rf "/srv/packages/copies/$$commit"
             sleep "$$FETCH_EVERY"
             continue
