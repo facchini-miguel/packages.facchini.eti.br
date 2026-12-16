@@ -12,7 +12,7 @@
 # site/facchini.asc (the key clients trust). The key lives only in a temporary GNUPGHOME.
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${GPG_CHAVE_PRIVADA:?a chave privada (secret do repositório)}"
+: "${GPG_CHAVE_PRIVADA:?a chave privada (secret do environment publish)}"
 SITE=https://packages.facchini.eti.br
 
 GNUPGHOME=$(mktemp -d)

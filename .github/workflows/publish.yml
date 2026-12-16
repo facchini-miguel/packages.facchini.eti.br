@@ -30,8 +30,13 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'  # whoever may only start workflows cannot run another branch's
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    # The signing key is a secret of this environment, which only main may use: a workflow on another
+    # branch does not get it, whoever pushed or started it. No deployment is recorded for each run.
+    environment:
+      name: publish
+      deployment: false
     permissions:
       contents: write  # only the last step uses it, to replace the branch "publicado"
     steps:
