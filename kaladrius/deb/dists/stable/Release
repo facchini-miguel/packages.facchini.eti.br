@@ -1,0 +1,19 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Wed, 16 Dec 2026 10:53:45 +0000
+Label: kaladrius
+Origin: packages.facchini.eti.br
+Suite: stable
+MD5Sum:
+ 7f48153b08b49866074358b6b438462e            48176 main/binary-amd64/Packages
+ 8025c21aa8a834095b694886c9f85c15             8505 main/binary-amd64/Packages.gz
+SHA1:
+ 52be8546c39e014169a3dd1f7223a75e8d2736ec            48176 main/binary-amd64/Packages
+ 33844765efffc33a846be328a2640d0f2abc7136             8505 main/binary-amd64/Packages.gz
+SHA256:
+ e7e7bf32e7cf716977fc29771842b756555d09987747350a501cf9284f2c726c            48176 main/binary-amd64/Packages
+ 1763ec5f75f2f1e91333132a8df4c94a21e6047c93c3ce7489d57de11fe51103             8505 main/binary-amd64/Packages.gz
+SHA512:
+ 7a381b6b05b8e816998ca3a6f450cd386d72255839909dd917b9707b3fc88dcf4f970486f15bb3b1e01c2137fe330e2e71e6a571c6c046312ef4cf903c052e6c            48176 main/binary-amd64/Packages
+ 7be46676a0af186200ff56d017efe9db26d90447be0d0fe41e6013d25d2096af2685ee4f1503124abb20139ce914da18ab9f91c7aacb5c5770f197ebb39cc1d9             8505 main/binary-amd64/Packages.gz
