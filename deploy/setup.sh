@@ -107,8 +107,11 @@ for _ in $(seq 1 120); do
   [ "$newest" != "$before" ] && [ "$status" != running ] && [ "$status" != queued ] && break
   sleep 10
 done
-[ "$newest" != "$before" ] && [ "$status" = "done" ] \
-  || { echo "Dokploy's deploy: $([ "$newest" = "$before" ] && echo "did not start" || echo "$status")" >&2; exit 1; }
+[ "$newest" != "$before" ] || status="did not start"
+if [ "$status" != "done" ]; then
+  echo "Dokploy's deploy: $status" >&2
+  exit 1
+fi
 APP=$(api "compose.one?composeId=$ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appName"])')
 container() {  # container <service>: the running container of that service
   sudo docker ps -q --filter "label=com.docker.compose.project=$APP" \
