@@ -1,0 +1,35 @@
+# The button that applies deploy/ on the VPS again (README, "Changing the server side"): Actions →
+# Aplicar → Run workflow. The VPS reads the request from this run's title ("aplicar: <request>
+# [commit]") within a minute and says the result in the owner's Discord. Only the owner's runs on main
+# count. The run itself does nothing: its job is skipped.
+name: Aplicar
+run-name: "aplicar: ${{ inputs.pedido }} ${{ inputs.commit }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      pedido:
+        description: >-
+          tudo: deploy/setup.sh on main as it is now (after a failed apply) · aplicar: main's commits
+          not applied yet up to the commit below, even refused ones
+        type: choice
+        default: tudo
+        options:
+          - tudo
+          - aplicar
+      commit:
+        description: >-
+          Only for aplicar: the commit you checked (the one Discord names), 7 to 40 hex digits.
+          Nothing after it is applied.
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  pedido:
+    if: false  # the request is the run's title; the VPS reads it
+    runs-on: ubuntu-24.04
+    steps:
+      - run: "true"

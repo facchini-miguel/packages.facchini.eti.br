@@ -1,6 +1,7 @@
-# Dependabot: pull requests that update the actions of the publishing workflow (pinned to a
-# commit with the tag in a comment: Dependabot updates both). Security fixes come as soon as an
-# advisory is published; version updates come monthly, grouped in one pull request.
+# Dependabot: pull requests that update the actions of the workflows (pinned to a commit with the tag
+# in a comment: Dependabot updates both) and the Docker images the VPS runs (deploy/compose.yml).
+# Security fixes of the actions come as soon as an advisory is published (Dependabot has none for
+# Docker images); version updates come on a schedule, grouped in one pull request per ecosystem.
 #
 # 7-day cooldown (as in Kaladrius, decision 143): a version update only proposes a release
 # published at least 7 days ago, because a compromised release is usually pulled within hours
@@ -15,4 +16,24 @@ updates:
       default-days: 7
     groups:
       acoes:
+        patterns: ["*"]
+
+  # The images of deploy/compose.yml (nginx and the fetcher's Alpine). The VPS applies a merged update
+  # by itself (README, "Changing the server side"). Only fixes within the same version (1.30.x,
+  # 3.24.x): nginx's odd minor versions (1.31) are its development line, the stable one is even. A new
+  # stable line, or a new Alpine, is changed by hand.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      imagens:
         patterns: ["*"]

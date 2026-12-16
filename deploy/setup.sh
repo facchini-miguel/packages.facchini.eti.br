@@ -1,7 +1,12 @@
 #!/bin/bash
 # Creates or updates the packages Compose (deploy/compose.yml) in Dokploy, deploys it and checks
-# it. Runs ON the VPS as facchini (sudo without a password); deploy/apply.sh copies it there and
-# runs it. Safe to run again: it updates what exists.
+# it. Runs ON the VPS as facchini (sudo without a password): the VPS runs it by itself after a merge
+# that changes deploy/ (README, "Changing the server side"), and deploy/apply.sh copies it there and
+# runs it by hand. Safe to run again: it updates what exists.
+#
+#   setup.sh [--title <text>]   the title of Dokploy's deployment
+#
+# A line that starts with "   WARN: " is for the owner to read even when the run passes.
 #
 # The HTTPS certificate comes from Let's Encrypt (Dokploy's Traefik) once the DNS of
 # packages.facchini.eti.br points to this server. Before that the repositories already answer
@@ -11,6 +16,18 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 STATE=${PACKAGES_STATE:-$HOME/.packages}
 HOST=packages.facchini.eti.br
+
+title=setup.sh
+while [ $# -gt 0 ]; do
+  case $1 in
+    --title) title=${2:?--title needs a text}; shift 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+# One deploy at a time on the VPS: its other deploy scripts take the same lock and say these words.
+exec 9>"${DEPLOY_LOCK:-$HOME/.vps-deploy.lock}"
+flock -n 9 || { echo "another deploy.sh is running" >&2; exit 1; }
 
 KEY=$(tr -d '[:space:]' < ~/.dokploy-api-key)
 api() {  # api <route> [json or @file]
@@ -72,20 +89,26 @@ rm -f /tmp/packages-env.json
 echo "   saved in Dokploy"
 
 echo "== Deploy"
-deployments() {  # "<count> <status of the newest>" of this Compose's deployments
-  api "deployment.allByCompose?composeId=$ID" \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d), d[0]["status"] if d else "-")'
+newest_deployment() {  # "<id> <status>" of this Compose's newest deployment
+  api "deployment.allByCompose?composeId=$ID" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)  # newest first
+print(d[0]["deploymentId"], d[0]["status"]) if d else print("- -")'
 }
 # Dokploy runs one deploy at a time: this one may wait behind another project's, so wait for a
-# NEW deployment to show up and finish, not for the Compose's status (still the last one's).
-before=$(deployments | cut -d' ' -f1)
-api compose.deploy "{\"composeId\":\"$ID\",\"title\":\"setup.sh\"}" >/dev/null
+# NEW deployment to show up and finish, not for the Compose's status (still the last one's). New is
+# told by its id: Dokploy keeps only the last ones, so their number stops growing.
+read -r before _ < <(newest_deployment)
+ID="$ID" TITLE="$title" json_file /tmp/packages-deploy.json '{"composeId": os.environ["ID"], "title": os.environ["TITLE"]}'
+api compose.deploy @/tmp/packages-deploy.json >/dev/null
+rm -f /tmp/packages-deploy.json
 for _ in $(seq 1 120); do
-  read -r count newest < <(deployments)
-  [ "$count" -gt "$before" ] && [ "$newest" != running ] && [ "$newest" != queued ] && break
+  read -r newest status < <(newest_deployment)
+  [ "$newest" != "$before" ] && [ "$status" != running ] && [ "$status" != queued ] && break
   sleep 10
 done
-[ "$count" -gt "$before" ] && [ "$newest" = done ] || { echo "Dokploy's deploy: ${newest:-not started}" >&2; exit 1; }
+[ "$newest" != "$before" ] && [ "$status" = "done" ] \
+  || { echo "Dokploy's deploy: $([ "$newest" = "$before" ] && echo "did not start" || echo "$status")" >&2; exit 1; }
 APP=$(api "compose.one?composeId=$ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appName"])')
 container() {  # container <service>: the running container of that service
   sudo docker ps -q --filter "label=com.docker.compose.project=$APP" \
@@ -108,8 +131,12 @@ check() {  # check <expected code> <description> <path or URL>
   local expected=$1 what=$2 url=$3 code
   [[ "$url" == http* ]] || url="https://$HOST$url"
   code=$(curl -sk -m 20 -o /dev/null -w '%{http_code}' --resolve "$HOST:443:127.0.0.1" \
-    --resolve "$HOST:80:127.0.0.1" "$url")
-  printf '   %-46s %s %s\n' "$what" "$code" "$([ "$code" = "$expected" ] && echo ok || echo "EXPECTED $expected")"
+    --resolve "$HOST:80:127.0.0.1" "$url") || true  # no answer: 000, said below
+  if [ "$code" = "$expected" ]; then
+    printf '   %-46s %s ok\n' "$what" "$code"
+  else
+    echo "   WARN: $what: $code (expected $expected)"
+  fi
 }
 check 200 "home page (listing)" /
 check 200 "signing key" /facchini.asc
@@ -129,16 +156,16 @@ valid() {  # valid <host>: Traefik here serves a certificate curl trusts for it
 pending=""
 # Asked to the domain's own name servers, as Let's Encrypt does: this server's resolver may keep
 # the old address for up to the records' TTL (an hour).
-nameserver=$(dig +short NS "${HOST#*.}" | head -1)
+nameserver=$(dig +short NS "${HOST#*.}" | head -1) || true  # no answer: the default below
 for host in "$HOST"; do
-  points=$(dig +short A "$host" @"${nameserver:-a.sec.dns.br}" | tail -1)
+  points=$(dig +short A "$host" @"${nameserver:-a.sec.dns.br}" | tail -1) || true
   if valid "$host"; then
     printf '   %-24s DNS %-16s certificate ok\n' "$host" "$points"
   elif [[ "$here" == *" $points "* ]]; then
     pending="$pending $host"
     printf '   %-24s DNS %-16s points here, certificate pending\n' "$host" "$points"
   else
-    printf '   %-24s DNS %-16s NOT here yet: change it at Registro.br, then run this again\n' "$host" "$points"
+    echo "   WARN: $host: the DNS says '$points', not this server: change it at Registro.br, then run this again"
   fi
 done
 if [ -n "$pending" ]; then
@@ -150,7 +177,7 @@ if [ -n "$pending" ]; then
     if valid "$host"; then
       printf '   %-24s certificate ok\n' "$host"
     else
-      printf '   %-24s certificate still missing: see docker logs dokploy-traefik\n' "$host"
+      echo "   WARN: $host: the certificate is still missing: see docker logs dokploy-traefik"
     fi
   done
 fi
