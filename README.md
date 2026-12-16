@@ -19,23 +19,29 @@ Every folder, the home page included, is a listing of its files, like packages.m
 
 ## How it is built
 
-`.github/workflows/publish.yml` runs on every push, every hour and by hand:
+`.github/workflows/publish.yml` runs when a software says it has a new release (the event `release`,
+sent by [Kaladrius's CI](https://github.com/facchini-miguel/kaladrius/blob/main/.github/workflows/packages.yml)),
+on every push, on a schedule and by hand. The schedule is only for a release that was not told: it
+asks for every hour, and GitHub runs it one to three times a day.
 
 1. `baixar.sh` downloads into `pacotes/<name>/` the `.deb` and `.rpm` attached to each GitHub
    release of the projects it lists, each checked against its release's `SHA256SUMS`. Every
    version stays, so an older one can still be installed (`apt install kaladrius=0.54.0-1`).
-2. On the hourly run, nothing is published when the list of packages is the one already online.
+2. By the event or the schedule, nothing is published when the list of packages is the one already
+   online.
 3. `construir.sh` copies `site/` (the key) and, for each software, builds the apt metadata
    (`apt-ftparchive`; `InRelease` and `Release.gpg` signed) and its `.sources`, signs every
    `.rpm` (`rpmsign`), builds the rpm metadata (`createrepo_c`; `repomd.xml.asc` signed) and
    writes its `.repo`. It refuses to run when the key in the `GPG_CHAVE_PRIVADA` secret is not
-   the one in `site/facchini.asc`.
+   the one in `site/facchini.asc`. Last, `/SHA256SUMS` lists every file of the result, the pages
+   included, and `/SHA256SUMS.asc` signs it.
 
 The signing key's private part exists only in the repository secret `GPG_CHAVE_PRIVADA` and in
 the owner's offline backup. It is imported into a temporary GPG home that is deleted at the end.
 
 4. The result, already signed, replaces the branch `publicado` (a single commit without history,
    so the repository does not grow with every version).
+5. The run waits until the VPS serves it, and fails when it does not within 10 minutes.
 
 ## How it is served
 
@@ -43,7 +49,16 @@ On the VPS, in Dokploy (project **Packages**, [`deploy/`](deploy/)): a fetcher f
 `publicado` every 2 minutes and switches to a new commit at once (the old copy stays for clients
 still reading it); nginx serves it behind Dokploy's Traefik. The VPS only ever receives signed
 files: the private key never leaves GitHub, so a break-in on the VPS cannot sign packages. A new
-release is online within the hour plus 2 minutes.
+release is online in about five minutes.
+
+**The VPS serves only what the key signed, whole.** Before it switches, the fetcher checks
+`SHA256SUMS.asc` with the public key of `deploy/compose.yml`, and that the copy has every file of
+`SHA256SUMS`, unchanged, and nothing else. Anything else stays out and the current copy goes on being
+served. So writing to the branch `publicado` is not enough to change a page, the key or an
+installation file: whoever can write there (the owner's second account, the GitHub App of Kaladrius's
+CI) cannot. What it does not stop is putting back an older copy that the key did sign.
+`tests/fetch.sh` tries each of these on every pull request. A new signing key changes
+`site/facchini.asc` and `deploy/compose.yml` together.
 
 ### Changing the server side
 

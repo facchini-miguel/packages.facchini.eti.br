@@ -157,6 +157,7 @@ pending=""
 # Asked to the domain's own name servers, as Let's Encrypt does: this server's resolver may keep
 # the old address for up to the records' TTL (an hour).
 nameserver=$(dig +short NS "${HOST#*.}" | head -1) || true  # no answer: the default below
+# shellcheck disable=SC2066  # one host today
 for host in "$HOST"; do
   points=$(dig +short A "$host" @"${nameserver:-a.sec.dns.br}" | tail -1) || true
   if valid "$host"; then

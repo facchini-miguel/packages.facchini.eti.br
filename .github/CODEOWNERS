@@ -5,8 +5,9 @@
 # CI (it signs and publishes the repositories), Dependabot and this file
 /.github/                       @facchini-miguel
 
-# The server: compose file and the scripts that set it up and apply changes
+# The server: compose file and the scripts that set it up and apply changes, and their tests
 /deploy/                        @facchini-miguel
+/tests/                         @facchini-miguel
 
 # Scripts that download the packages and build the signed repositories
 /baixar.sh                      @facchini-miguel

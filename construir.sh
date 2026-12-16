@@ -7,6 +7,7 @@
 # a listing (index.html) in every folder, the home page included, like packages.microsoft.com
 # but in facchini.eti.br's look (pagina/): how to install each software is in its own
 # documentation, which the home page's welcome text (pagina/boas-vindas.html) points to.
+# Last, /SHA256SUMS lists every file and /SHA256SUMS.asc signs it: the VPS serves nothing else.
 # Everything is signed with the private key in GPG_CHAVE_PRIVADA, which must be the one in
 # site/facchini.asc (the key clients trust). The key lives only in a temporary GNUPGHOME.
 set -euo pipefail
@@ -130,5 +131,11 @@ done
 find _site -type d | sort -r | while read -r pasta; do
   listagem "$pasta"
 done
+(
+  cd _site
+  find . -type f -print0 | sort -z | xargs -0 sha256sum >../SHA256SUMS.tmp
+  mv ../SHA256SUMS.tmp SHA256SUMS
+)
+assinar --armor --detach-sign -o _site/SHA256SUMS.asc _site/SHA256SUMS
 echo "Assinado com $CHAVE:"
 cat _site/versoes.txt
