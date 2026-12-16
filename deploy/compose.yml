@@ -2,7 +2,8 @@
 # updated by deploy/setup.sh. Two services share the volume "packages":
 # - fetcher keeps a copy of the branch "publicado" of the public repository, where the workflow
 #   publish.yml writes the repositories already signed (the signing key never comes here),
-#   fetches it every 2 minutes and switches to a new commit at once;
+#   fetches it every 2 minutes and switches to a new commit at once, when the key signed every file
+#   of it (whoever can write to that branch cannot change what is served);
 # - web (nginx) serves the current copy behind Dokploy's Traefik.
 services:
   fetcher:
@@ -16,6 +17,8 @@ services:
     configs:
       - source: fetch
         target: /fetch.sh
+      - source: key
+        target: /facchini.asc
     volumes:
       - packages:/srv/packages
       - work:/work
@@ -60,13 +63,59 @@ volumes:
   work:
 
 configs:
+  # The public key every copy must be signed with: the same as site/facchini.asc (tests/fetch.sh checks).
+  key:
+    content: |
+      -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+      mQINBGrpczcBEADDFDI0vV6JHO1AFNRrHnc3/J/t0638T9s18r3+2r4FmQNRC6Yp
+      o+b2pnF3uRCCdRGrHiQ5/JO6g9EiMsOzLNuLgh39BphYjeFhPtsrjfykeaopfsQs
+      CUIVUhrozJN32b3EQIpFHuQmrtrgNia6d6EGPdH4fMicYJZuF4Mu3/Cj7Pj06r8F
+      bIkuszxUSG0bUz/gvDj74LjpWeNkNQU5KXi5JFVud1ytdV3UZQO3WgZsKP056wvq
+      xEzLH9/n4qOM51TG4omqKBQWD+RV10M4DjbUu5nl+Kc3suzpCraKAMHiwKimMO1D
+      o1JEK7R67ycLQT/kKHTB+gO+n+gGaKS7KwlXCWGaqFyGRbwBoYotzGmsYEOxGs7B
+      t0R34qjKISVSoJSuJ2ePEnG7hgcGNwNuvFUIz2M5LSLUnokOwXZLATgOa4E222qh
+      6QZDRRHWTucR7mtSfJlpTDKO3+CVgmG4fWHPqQxnxWSRuriBMNLCihO8jSX/kWDk
+      cocFQknJTUpmQpUIS01a05NXQsq5fHpsfNIRCIgytkwab7ilDpNF26Vlsc6hfOdr
+      OvZbGBlj/AKWaPUXtEBn9Y21/HS+WNZV2DA6kVeizdGWEHAmVR9pqftTEknir6Df
+      xjcTWuFUa3FGdw8cs3UHdU95WYKiNCUSPc0VBTOsqVSRQXTLNijK8RtHGQARAQAB
+      tBhwYWNrYWdlcy5mYWNjaGluaS5ldGkuYnKJAk4EEwEKADgWIQSdOgQ4/2wA+Ryh
+      oKulwzWy6zZ6ugUCaulzNwIbAwULCQgHAgYVCgkICwIEFgIDAQIeAQIXgAAKCRCl
+      wzWy6zZ6urx0D/0WgybRva6GiC6touXsHPSxtTl5YgqRlPpKYIHTWbFX55XInVYb
+      ExxOPZxZDnB+SBAOWCYBgjS8p/77kay8BAlpNY/2hj7UsJHjD1ePJMi2dNA8HVZQ
+      9UIiMMECqNF2Jn8NwLZBpOudG+slwZO1TAOVmUpzCgI2yrEk5lMH4HKvDKcaq7iR
+      rZ6W1yfbguWgbC22KKWnNZ2NE/rg8n6ncOVOJAh3YudHuRTdafRnNpPi7QMQd+KT
+      345QEv+Or1pC+bx5wlInl8S4p5aOhnAfGlbS1RSbNjXMwgH1Qny12soY6IJ9Q4Vu
+      KFEvnPFQ7xX2GzCr7H/55gYtJeZc7AX75uT/ucf2KmGZ2vC530f0ZpLPIPQHfOCH
+      zsk2GO3NUXKvY7nnNgOL6jCTqJEtTTRoGE3RRGmriqtgMU0cwQ0wXrPu7NbKJt2z
+      7vtx1E18Bz/7Wg65zwipTOi6ajnzbKAe1lvvsJ4CFFIWAST1xvWL3wxEauJ1aWcp
+      pyrm4McT6ibECipV3yMNB+IUyNaKMkTTIV7VtozJRBN/N96/Ff0LQmIgeKxDpzlS
+      EZhaHhDHtLwHik0qWSu56dIbO/ASz1MsnDTlcfEh4WNcCrygIXNnMGEv9Zw+pHdb
+      duEBJpsdtodHg/685gt7xK4kBYDa4f/4tYWoBHETrmfADo5T+Dyi3YMUnA==
+      =5uv4
+      -----END PGP PUBLIC KEY BLOCK-----
   fetch:
     content: |
-      # Keeps /srv/packages/current pointing at a copy of the newest commit of the branch.
-      # A failed fetch is logged and the current copy stays; the next round tries again.
+      # Keeps /srv/packages/current pointing at a copy of the newest commit of the branch, when the
+      # key signed it. A failed fetch, or a copy the key did not sign, is logged and the current copy
+      # stays; the next round tries again.
       set -u
       log() { echo "$$(date -u '+%F %T') $$*"; }
-      until apk add --no-cache -q git; do log "apk add git failed, again in 30 s"; sleep 30; done
+      until apk add --no-cache -q git gpgv; do log "apk add failed, again in 30 s"; sleep 30; done
+      # gpgv reads the key without its armor.
+      awk '/^-/ { next } /^$$/ { body = 1; next } /^=/ { exit } body' /facchini.asc | base64 -d > /tmp/key.gpg
+      # signed <folder>: the key signed its SHA256SUMS, which lists every file there is, unchanged.
+      signed() {
+        (
+          cd "$$1" || exit 1
+          gpgv -q --keyring /tmp/key.gpg SHA256SUMS.asc SHA256SUMS 2>/dev/null || exit 1
+          [ -z "$$(find . ! -type f ! -type d)" ] || exit 1  # a link could point anywhere
+          sed 's/^[0-9a-f]*  //' SHA256SUMS | sort > /tmp/listed
+          find . -type f ! -path ./SHA256SUMS ! -path ./SHA256SUMS.asc | sort > /tmp/found
+          cmp -s /tmp/listed /tmp/found && sha256sum -c -s SHA256SUMS
+        )
+      }
+      refused=""
       mkdir -p /srv/packages/copies
       while true; do
         if [ -d /work/repo/.git ]; then
@@ -82,6 +131,13 @@ configs:
           rm -rf "/srv/packages/copies/$$commit"
           mkdir -p "/srv/packages/copies/$$commit"
           (cd /work/repo && git archive HEAD) | tar -x -C "/srv/packages/copies/$$commit"
+          if ! signed "/srv/packages/copies/$$commit"; then
+            [ "$$refused" = "$$commit" ] || log "REFUSED $$commit: the key did not sign all of it, the current copy stays"
+            refused=$$commit
+            rm -rf "/srv/packages/copies/$$commit"
+            sleep "$$FETCH_EVERY"
+            continue
+          fi
           # A new symbolic link renamed over the old one: nginx sees the old copy or the new
           # one, never half of each (an apt client reads InRelease, then the files it lists).
           ln -sfn "copies/$$commit" /srv/packages/next && mv -Tf /srv/packages/next /srv/packages/current

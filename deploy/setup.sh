@@ -107,8 +107,11 @@ for _ in $(seq 1 120); do
   [ "$newest" != "$before" ] && [ "$status" != running ] && [ "$status" != queued ] && break
   sleep 10
 done
-[ "$newest" != "$before" ] && [ "$status" = "done" ] \
-  || { echo "Dokploy's deploy: $([ "$newest" = "$before" ] && echo "did not start" || echo "$status")" >&2; exit 1; }
+[ "$newest" != "$before" ] || status="did not start"
+if [ "$status" != "done" ]; then
+  echo "Dokploy's deploy: $status" >&2
+  exit 1
+fi
 APP=$(api "compose.one?composeId=$ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appName"])')
 container() {  # container <service>: the running container of that service
   sudo docker ps -q --filter "label=com.docker.compose.project=$APP" \
@@ -157,6 +160,7 @@ pending=""
 # Asked to the domain's own name servers, as Let's Encrypt does: this server's resolver may keep
 # the old address for up to the records' TTL (an hour).
 nameserver=$(dig +short NS "${HOST#*.}" | head -1) || true  # no answer: the default below
+# shellcheck disable=SC2066  # one host today
 for host in "$HOST"; do
   points=$(dig +short A "$host" @"${nameserver:-a.sec.dns.br}" | tail -1) || true
   if valid "$host"; then
