@@ -45,9 +45,18 @@ still reading it); nginx serves it behind Dokploy's Traefik. The VPS only ever r
 files: the private key never leaves GitHub, so a break-in on the VPS cannot sign packages. A new
 release is online within the hour plus 2 minutes.
 
-To change the server side (`deploy/compose.yml`), run `deploy/apply.sh` from your machine (it
-needs `ssh vps`): it creates or updates the Compose in Dokploy, deploys it and checks the
-repositories' files and the HTTPS certificate.
+### Changing the server side
+
+What is in `deploy/` changes by a pull request. After the owner merges it, with every check green, the
+VPS runs `deploy/setup.sh` by itself within a few minutes: it creates or updates the Compose in
+Dokploy, deploys it and checks the repositories' files and the HTTPS certificate. The VPS asks
+GitHub; GitHub never reaches it. The result goes to the owner's Discord, and Actions → **Aplicar** →
+`tudo` runs it again after a failure (only the owner's runs count). By hand: `deploy/apply.sh` from a
+machine with `ssh vps`.
+
+Dependabot proposes the images' fixes every week, and `image-age.yml` holds a pull request whose
+`deploy/compose.yml` brings an image published less than 7 days ago (the `skip-cooldown` label turns
+it into a warning).
 
 ## Adding software
 
