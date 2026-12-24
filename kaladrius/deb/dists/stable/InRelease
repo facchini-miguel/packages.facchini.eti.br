@@ -1,0 +1,38 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Thu, 24 Dec 2026 14:10:23 +0000
+Label: kaladrius
+Origin: packages.facchini.eti.br
+Suite: stable
+MD5Sum:
+ 85528875c66523fe1959862d050c463e            50420 main/binary-amd64/Packages
+ 4843187dfef2f89626ed07e27741e25a             8868 main/binary-amd64/Packages.gz
+SHA1:
+ 0b35e89bbda4adc3471291cbb6913a525db3ad1e            50420 main/binary-amd64/Packages
+ a1d6db7c1b779e4398d645f18a9f1e9ff2e1a737             8868 main/binary-amd64/Packages.gz
+SHA256:
+ 5f0c0c8592665ad1af3fa73a6f108b6e196fd7dab28955dd8bfe76898835ef8a            50420 main/binary-amd64/Packages
+ 0b9c18b8eea913827765affb14f4c6541b66fda2ece08033652d7c6dec52d4ae             8868 main/binary-amd64/Packages.gz
+SHA512:
+ 0366f01f01f4e341a1e2636a4e669a072b17f48d2b999a3174e5e3623aa4a660474ace8cc9aeb5c5ed297a0f27652a63c2b04d29ed50731ad0cea6dd90032a06            50420 main/binary-amd64/Packages
+ 0f84df43416dd7f2849caf67df567e3cd3fecf99a1bb5e145385c81bcaeaf14ac1a72aa4d4fb8f484a814baaf3ac559e17b28448b7fd6bdf083a52f2d454162e             8868 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEnToEOP9sAPkcoaCrpcM1sus2eroFAmstJ88ACgkQpcM1sus2
+erpn6hAArxCgSkgcjcwgSB1VCZy9OlOfM6cSuCQrp6L7Vpz3qresC+6ZcrYBHuB4
+hOfdpn5nSfQDg9bgMg31M26CtDzRKh3EH+L+zP2ZNEcaHS5AD8+aKTo/+olr+Lky
+pO8cGnJQCWjZClylwbhxD2NiUNLeH9C3ySzsXNfEz504XUwNbqnADAcNMj2IJZp7
+/TIU67tHAeY5BG+KUnzuoV2ci4+81bw4B5FW3xcHl8ocUBGQAR+erPF0lG61oHK3
+9s7s0eAp+TCrxrQdJPY1Iypag5iOq86ikRId2aNA2IIV651tAsT9+CcNGlMDl69e
+2meJtc00WWmfhrRHPvEzT7GFgpyvdoZ8huQ0aO0k3+q35M6OOrqK0ALmeYjvQmmQ
+zYvbQeK/7wKFkJdX4AfWMGt7KpYuWgs5nGeJsvmZlT27DzceLHkzoj9AwYByfz5v
+G1Rg1XpssQT/ZVyqGWRzVHNS36ZAay7GQyd1g3IS4U13kPBdt9mZQwAwh8Of7jpd
+LeerVoDi3VizhdxBZd82A2ryRFH8dDQP4l6/L+/JqpiZW+9H0aCdYLofiX2V0bJt
+7PmxzBu5qpEy6GzNWsnFfgokzstKeIp6ykOLd9KTc0vqEDAr6u1usW7GLS4ChX07
+mzpSsOAnsfCAH6vuz/XQEfksyQ5+EP4JCb3NOvaiOeosxHdV11M=
+=o0YW
+-----END PGP SIGNATURE-----
